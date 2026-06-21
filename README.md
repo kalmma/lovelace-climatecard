@@ -1,0 +1,138 @@
+# Lovelace ClimateCard
+
+A Home Assistant lovelace custom gauge card for barometer, thermometer, humidity meter or anything you want with custom icons.
+
+## Installation
+
+### Via HACS (recommended)
+
+This repository is not in the default HACS store, so add it as a **custom repository**:
+
+1. In Home Assistant, go to **HACS**.
+2. Click the **3-dot menu** (top right) → **Custom repositories**.
+3. Paste the URL of this repository, e.g. `https://github.com/<your-username>/<your-repo>`.
+4. Choose category **Dashboard**.
+5. Click **Add**.
+6. Find "ClimateCard" in HACS and click **Download**.
+7. Reload your browser (HACS adds the resource for you automatically).
+
+### Manually
+
+1. Download `climatecard.js` and place it in `<config>/www/`, e.g. `<config>/www/climatecard.js`.
+2. Add it as a Lovelace resource. In **Settings → Dashboards → top-right 3-dot menu → Resources**, add:
+
+   ```yaml
+   url: /local/climatecard.js
+   type: module
+   ```
+
+   (Note: the old `type: js` resource format used in earlier versions of this README has long been removed from Home Assistant — always use `type: module`.)
+
+3. Add the card to your dashboard as `custom:climate-card`.
+
+## Visual editor
+
+The card has a built-in GUI editor and shows up in the standard **"+ Add card"** picker in dashboard edit mode (search for "ClimateCard"), instead of only being addable through the manual/YAML editor. From there you can pick the entity, min/max, style, and severity colors using regular form fields — no YAML required. You can always switch a card to "Edit in YAML" afterwards if you want full control.
+
+Note: this card is made for a full row, don't try to put it in a grid or horizontal stack, it will look bad.
+
+## Options
+
+### Card options
+
+| **Option**                | **Type**                            | **Description**                                                                                                                                                           |
+| ------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity` ***(required)*** | string                              | The entity to track. Can be followed by an attribute to track `entity.attribute`                                                                                          |
+| `min` ***(required)***    | number                              | The gauge's minimum value                                                                                                                                                  |
+| `max` ***(required)***    | number                              | The gauge's maximum value                                                                                                                                                  |
+| `entity_min`              | string                              | The entity that defines the minimum reached. Can be followed by an attribute to track `entity.attribute` (you have to create this entity, the card will not compute it!) |
+| `entity_max`              | string                              | The entity that defines the maximum reached. Can be followed by an attribute to track `entity.attribute` (you have to create this entity, the card will not compute it!) |
+| `title`                   | string                              | Card title to show.                                                                                                                                                        |
+| `card_style`              | string                              | Set this to `thermometer`, `humidity` or `custom` to change icons. (Default is barometer theme; `custom` needs icon1, icon2, icon3!)                                      |
+| `measurement`             | string                              | Custom unit of measurement                                                                                                                                                 |
+| `icon1`                   | string                              | Icon on left side in custom style.                                                                                                                                         |
+| `icon2`                   | string                              | Icon on center in custom style.                                                                                                                                            |
+| `icon3`                   | string                              | Icon on right side in custom style.                                                                                                                                        |
+| `icon_color`              | string                              | Icon color (default `var(--state-icon-color)`)                                                                                                                             |
+| `severity`                | [severity object](#severity-object) | Severity map to change the gauge color.                                                                                                                                    |
+| `decimals`                | number                              | Decimal precision of entity value.                                                                                                                                         |
+
+#### Severity object
+
+| **Option**              | **Type** | **Description**                                                      |
+| ------------------------ | -------- | ---------------------------------------------------------------------- |
+| green ***(required)***  | number   | Value for the color green.                                            |
+| yellow ***(required)*** | number   | Value for the color yellow.                                           |
+| red ***(required)***    | number   | Value for the color red.                                              |
+| max                     | number   | Maximum value of the last step, normal color will be rendered above   |
+
+Example:
+
+```yaml
+severity:
+  green: 1020
+  yellow: 1000
+  red: 900
+```
+
+## Tip
+
+The maximum and minimum bounds have a hover tooltip with their own values.
+
+## Full examples
+
+```yaml
+type: 'custom:climate-card'
+entity: sensor.barometer
+min: 980
+max: 1050
+entity_min: sensor.barometer_min_this_week
+entity_max: sensor.barometer_max_this_week
+title: Barometer
+decimals: 0
+severity:
+  green: 1020
+  yellow: 1000
+  red: 900
+```
+
+```yaml
+type: 'custom:climate-card'
+entity: sensor.temperature
+min: 15
+max: 30
+entity_min: sensor.temperature_min_this_week
+entity_max: sensor.temperature_max_this_week
+title: Thermometer
+card_style: thermometer
+severity:
+  green: 22
+  yellow: 24
+  red: 27
+```
+
+```yaml
+type: 'custom:climate-card'
+entity: sensor.power
+min: 0
+max: 4000
+entity_min: sensor.power_min_this_week
+entity_max: sensor.power_max_this_week
+title: Power Meter
+card_style: custom
+icon1: mdi:flash-off
+icon2: mdi:flash-outline
+icon3: mdi:flash
+severity:
+  green: 1000
+  yellow: 2000
+  red: 3000
+  max: 5000
+```
+
+## Changelog
+
+- Added a visual (GUI) config editor and registered the card in Home Assistant's "+ Add card" picker, so it behaves like a built-in card.
+- Replaced the removed `--paper-item-icon-color` theme variable with `--state-icon-color` (falls back to the old variable, then `--primary-text-color`, for older HA versions).
+- Fixed a logic bug where the min/max needle code ran even when `entity_min`/`entity_max` were not configured.
+- Updated installation instructions to the current `type: module` Lovelace resource format.
