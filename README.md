@@ -34,6 +34,18 @@ This repository is not in the default HACS store, so add it as a **custom reposi
 
 The card has a built-in GUI editor and shows up in the standard **"+ Add card"** picker in dashboard edit mode (search for "ClimateCard"), instead of only being addable through the manual/YAML editor. From there you can pick the entity, min/max, style, and severity colors using regular form fields — no YAML required. You can always switch a card to "Edit in YAML" afterwards if you want full control.
 
+### Style presets
+
+Choosing **Barometer**, **Thermometer** or **Vochtigheid (humidity)** as the style automatically fills in sensible `min`/`max` and severity colors, so you don't have to figure those out by hand:
+
+| Style | min | max | green | yellow | red |
+| ----- | --- | --- | ----- | ------ | --- |
+| Barometer | 970 hPa | 1050 hPa | ≥ 1025 | ≥ 1010 | ≥ 990 |
+| Thermometer | -15 °C | 40 °C | < 15 | < 25 | ≥ 25 (red ≥ 30) |
+| Vochtigheid | 0 % | 100 % | < 40 | < 60 | ≥ 60 (red ≥ 75) |
+
+This happens both in the visual editor (switching the style dropdown updates the form fields) and in plain YAML (if you set `card_style` but leave out `min`/`max`/`severity`, these defaults kick in automatically). You can still override any of these values — your own `min`, `max` or `severity` always win over the preset. The `custom` style has no preset, since it's meant for arbitrary entities/ranges.
+
 Note: this card is made for a full row, don't try to put it in a grid or horizontal stack, it will look bad.
 
 ## Options
@@ -43,8 +55,8 @@ Note: this card is made for a full row, don't try to put it in a grid or horizon
 | **Option**                | **Type**                            | **Description**                                                                                                                                                           |
 | ------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `entity` ***(required)*** | string                              | The entity to track. Can be followed by an attribute to track `entity.attribute`                                                                                          |
-| `min` ***(required)***    | number                              | The gauge's minimum value                                                                                                                                                  |
-| `max` ***(required)***    | number                              | The gauge's maximum value                                                                                                                                                  |
+| `min`                      | number                              | The gauge's minimum value. Optional for `card_style: barometer/thermometer/humidity` (see [style presets](#style-presets)); required otherwise.                          |
+| `max`                      | number                              | The gauge's maximum value. Optional for `card_style: barometer/thermometer/humidity` (see [style presets](#style-presets)); required otherwise.                          |
 | `entity_min`              | string                              | The entity that defines the minimum reached. Can be followed by an attribute to track `entity.attribute` (you have to create this entity, the card will not compute it!) |
 | `entity_max`              | string                              | The entity that defines the maximum reached. Can be followed by an attribute to track `entity.attribute` (you have to create this entity, the card will not compute it!) |
 | `title`                   | string                              | Card title to show.                                                                                                                                                        |
@@ -132,6 +144,7 @@ severity:
 
 ## Changelog
 
+- Added style presets: choosing barometer/thermometer/humidity now auto-fills sensible min/max and severity colors (works in both the visual editor and plain YAML).
 - Added a visual (GUI) config editor and registered the card in Home Assistant's "+ Add card" picker, so it behaves like a built-in card.
 - Replaced the removed `--paper-item-icon-color` theme variable with `--state-icon-color` (falls back to the old variable, then `--primary-text-color`, for older HA versions).
 - Fixed a logic bug where the min/max needle code ran even when `entity_min`/`entity_max` were not configured.

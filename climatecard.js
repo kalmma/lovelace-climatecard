@@ -1,4 +1,26 @@
-console.info(`%c CLIMATECARD \n%c      v1.5.0 (HA 2025.5+ compatible, visual editor)`, 'color: orange; font-weight: bold; background: black', 'color: white; font-weight: bold; background: dimgray');
+console.info(`%c CLIMATECARD \n%c      v1.6.0 (HA 2025.5+ compatible, visual editor, style presets)`, 'color: orange; font-weight: bold; background: black', 'color: white; font-weight: bold; background: dimgray');
+
+// Sensible default ranges + severity colors per card_style, so choosing a
+// style (barometer/thermometer/humidity) gives a sane gauge out of the box
+// without having to manually figure out min/max and color thresholds.
+const CLIMATECARD_PRESETS = {
+  barometer: {
+    min: 970,
+    max: 1050,
+    severity: { red: 990, yellow: 1010, green: 1025 },
+  },
+  thermometer: {
+    min: -15,
+    max: 40,
+    severity: { green: 15, yellow: 25, red: 30 },
+  },
+  humidity: {
+    min: 0,
+    max: 100,
+    severity: { green: 40, yellow: 60, red: 75 },
+  },
+};
+
 class ClimateCard extends HTMLElement {
   constructor() {
     super();
@@ -20,12 +42,15 @@ class ClimateCard extends HTMLElement {
     });
     const fallbackEntity = (entities || []).find((eid) => eid.startsWith('sensor.'));
     const entity = tempEntity || fallbackEntity || '';
+    const cardStyle = tempEntity ? 'thermometer' : 'barometer';
+    const preset = CLIMATECARD_PRESETS[cardStyle];
     return {
       entity,
-      min: 0,
-      max: 100,
+      min: preset.min,
+      max: preset.max,
       title: 'Klimaat',
-      card_style: tempEntity ? 'thermometer' : 'barometer',
+      card_style: cardStyle,
+      severity: { ...preset.severity },
     };
   }
 
@@ -33,10 +58,15 @@ class ClimateCard extends HTMLElement {
     if (!config.entity) {
       throw new Error('Please define an entity');
     }
-	if (config.max == null) {
+    // For known styles (barometer/thermometer/humidity), min/max/severity
+    // become optional: fall back to the matching preset when not provided.
+    const preset = CLIMATECARD_PRESETS[config.card_style];
+    const min = config.min != null ? config.min : preset ? preset.min : undefined;
+    const max = config.max != null ? config.max : preset ? preset.max : undefined;
+	if (max == null) {
 		throw new Error('Please define the max config option');
 	}
-	if (config.min == null) {
+	if (min == null) {
 		throw new Error('Please define the min config option');
 	}
 
@@ -45,6 +75,14 @@ class ClimateCard extends HTMLElement {
 
     const cardConfig = Object.assign({}, config);
     if (!cardConfig.scale) cardConfig.scale = "50px";
+
+    // Apply the preset min/max and, if the user hasn't set their own
+    // severity colors, the preset severity too.
+    cardConfig.min = min;
+    cardConfig.max = max;
+    if (!cardConfig.severity && preset) {
+      cardConfig.severity = { ...preset.severity };
+    }
 
     if (config.horizontal) {
       cardConfig.scale = "40px";
@@ -478,6 +516,9 @@ const CLIMATECARD_HELPERS = {
   icon1: "Alleen gebruikt als Stijl op 'Custom' staat.",
   icon2: "Alleen gebruikt als Stijl op 'Custom' staat.",
   icon3: "Alleen gebruikt als Stijl op 'Custom' staat.",
+  card_style: 'Bij Barometer, Thermometer en Vochtigheid worden min/max en de kleurgrenzen automatisch ingevuld met passende waardes.',
+  min: 'Wordt automatisch ingevuld voor Barometer/Thermometer/Vochtigheid; pas gerust aan.',
+  max: 'Wordt automatisch ingevuld voor Barometer/Thermometer/Vochtigheid; pas gerust aan.',
 };
 
 class ClimateCardEditor extends HTMLElement {
@@ -494,11 +535,10 @@ class ClimateCardEditor extends HTMLElement {
   }
 
   get _baseSchema() {
+    const hasPreset = !!CLIMATECARD_PRESETS[this._config && this._config.card_style];
     const schema = [
       { name: 'entity', required: true, selector: { entity: {} } },
       { name: 'title', selector: { text: {} } },
-      { name: 'min', required: true, selector: { number: { mode: 'box' } } },
-      { name: 'max', required: true, selector: { number: { mode: 'box' } } },
       {
         name: 'card_style',
         selector: {
@@ -513,6 +553,8 @@ class ClimateCardEditor extends HTMLElement {
           },
         },
       },
+      { name: 'min', required: !hasPreset, selector: { number: { mode: 'box' } } },
+      { name: 'max', required: !hasPreset, selector: { number: { mode: 'box' } } },
       { name: 'measurement', selector: { text: {} } },
       { name: 'decimals', selector: { number: { mode: 'box', min: 0, max: 5, step: 1 } } },
       { name: 'entity_min', selector: { entity: {} } },
@@ -551,7 +593,26 @@ class ClimateCardEditor extends HTMLElement {
       this._form.computeHelper = (s) => CLIMATECARD_HELPERS[s.name] || '';
       this._form.addEventListener('value-changed', (ev) => {
         ev.stopPropagation();
-        this._config = ev.detail.value;
+        const newValue = ev.detail.value;
+        const styleChanged = newValue.card_style !== this._config.card_style;
+        let config = { ...newValue };
+
+        // Selecting (or switching to) a known style auto-fills sensible
+        // min/max + severity colors, so the user doesn't have to figure
+        // those out by hand.
+        if (styleChanged) {
+          const preset = CLIMATECARD_PRESETS[newValue.card_style];
+          if (preset) {
+            config = {
+              ...config,
+              min: preset.min,
+              max: preset.max,
+              severity: { ...preset.severity },
+            };
+          }
+        }
+
+        this._config = config;
         this.dispatchEvent(
           new CustomEvent('config-changed', {
             detail: { config: this._config },
