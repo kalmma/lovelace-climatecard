@@ -537,8 +537,6 @@ class ClimateCardEditor extends HTMLElement {
   get _baseSchema() {
     const hasPreset = !!CLIMATECARD_PRESETS[this._config && this._config.card_style];
     const schema = [
-      { name: 'entity', required: true, selector: { entity: {} } },
-      { name: 'title', selector: { text: {} } },
       {
         name: 'card_style',
         selector: {
@@ -553,6 +551,8 @@ class ClimateCardEditor extends HTMLElement {
           },
         },
       },
+      { name: 'entity', required: true, selector: { entity: {} } },
+      { name: 'title', selector: { text: {} } },
       { name: 'min', required: !hasPreset, selector: { number: { mode: 'box' } } },
       { name: 'max', required: !hasPreset, selector: { number: { mode: 'box' } } },
       { name: 'measurement', selector: { text: {} } },
