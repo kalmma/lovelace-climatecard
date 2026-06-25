@@ -1,4 +1,4 @@
-console.info(`%c CLIMATECARD \n%c      v1.6.0 (HA 2025.5+ compatible, visual editor, style presets)`, 'color: orange; font-weight: bold; background: black', 'color: white; font-weight: bold; background: dimgray');
+console.info(`%c CLIMATECARD \n%c      v1.7.0-beta.1 (tap/hold actions, HA 2025.5+ compatible, visual editor, style presets)`, 'color: orange; font-weight: bold; background: black', 'color: white; font-weight: bold; background: dimgray');
 
 // Sensible default ranges + severity colors per card_style, so choosing a
 // style (barometer/thermometer/humidity) gives a sane gauge out of the box
@@ -103,7 +103,10 @@ class ClimateCard extends HTMLElement {
       cardConfig.entity_max = entityMaxParts.entity;
       if (entityMaxParts.attribute) cardConfig.maxAttribute = entityMaxParts.attribute;
     }
-    
+
+    cardConfig.tap_action = config.tap_action || { action: 'more-info' };
+    cardConfig.hold_action = config.hold_action || { action: 'none' };
+
     if (config.icon_color !== undefined) {
         var icon_color = config.icon_color;
     } else {
@@ -314,9 +317,26 @@ class ClimateCard extends HTMLElement {
     `;
     card.appendChild(content);
     card.appendChild(style);
-    card.addEventListener('click', event => {
-      this._fire('hass-more-info', { entityId: cardConfig.entity });
+
+    let holdTimer, startX, startY, holdFired;
+    const HOLD_MS = 500;
+    const MOVE_PX = 10;
+    card.addEventListener('pointerdown', (ev) => {
+      holdFired = false;
+      startX = ev.clientX;
+      startY = ev.clientY;
+      holdTimer = setTimeout(() => {
+        holdFired = true;
+        this._handleAction(this._config.hold_action);
+      }, HOLD_MS);
     });
+    card.addEventListener('pointerup', (ev) => {
+      clearTimeout(holdTimer);
+      const moved = Math.hypot(ev.clientX - startX, ev.clientY - startY) > MOVE_PX;
+      if (!holdFired && !moved) this._handleAction(this._config.tap_action);
+    });
+    card.addEventListener('pointercancel', () => clearTimeout(holdTimer));
+
     root.appendChild(card);
     this._config = cardConfig;
 	
@@ -365,6 +385,32 @@ class ClimateCard extends HTMLElement {
     return 5 * (value - config.min) / (config.max - config.min);
   }
 
+  _handleAction(actionConfig) {
+    if (!actionConfig || actionConfig.action === 'none') return;
+    const entityId = actionConfig.entity || this._config.entity;
+    switch (actionConfig.action) {
+      case 'more-info':
+        this._fire('hass-more-info', { entityId });
+        break;
+      case 'toggle':
+        this._hass.callService(entityId.split('.')[0], 'toggle', { entity_id: entityId });
+        break;
+      case 'call-service':
+      case 'perform-action': {
+        const [domain, service] = (actionConfig.service || actionConfig.perform_action).split('.');
+        this._hass.callService(domain, service, actionConfig.service_data || actionConfig.data, actionConfig.target);
+        break;
+      }
+      case 'navigate':
+        history.pushState(null, '', actionConfig.navigation_path);
+        this._fire('location-changed', {}, { bubbles: false });
+        break;
+      case 'url':
+        window.open(actionConfig.url_path, actionConfig.new_tab ? '_blank' : '_self');
+        break;
+    }
+  }
+
   _computeSeverity(stateValue, sections) {
     let numberValue = Number(stateValue);
     const severityMap = {
@@ -409,6 +455,7 @@ class ClimateCard extends HTMLElement {
   }
 
   set hass(hass) {
+    this._hass = hass;
     const root = this.shadowRoot;
     const config = this._config;
     var entityState = this._getEntityStateValue(hass.states[config.entity], config.attribute);
@@ -501,6 +548,8 @@ const CLIMATECARD_LABELS = {
   entity_min: 'Entiteit voor weeklijkse minimumnaald (optioneel)',
   entity_max: 'Entiteit voor weeklijkse maximumnaald (optioneel)',
   icon_color: 'Iconkleur (optioneel, bv. var(--state-icon-color) of #ff9800)',
+  tap_action: 'Bij klikken',
+  hold_action: 'Bij ingedrukt houden',
   icon1: 'Icoon links',
   icon2: 'Icoon midden',
   icon3: 'Icoon rechts',
@@ -560,6 +609,8 @@ class ClimateCardEditor extends HTMLElement {
       { name: 'entity_min', selector: { entity: {} } },
       { name: 'entity_max', selector: { entity: {} } },
       { name: 'icon_color', selector: { text: {} } },
+      { name: 'tap_action', selector: { ui_action: {} } },
+      { name: 'hold_action', selector: { ui_action: {} } },
     ];
 
     if (this._config && this._config.card_style === 'custom') {

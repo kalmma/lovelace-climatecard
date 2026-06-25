@@ -68,6 +68,20 @@ Note: this card is made for a full row, don't try to put it in a grid or horizon
 | `icon_color`              | string                              | Icon color (default `var(--state-icon-color)`)                                                                                                                             |
 | `severity`                | [severity object](#severity-object) | Severity map to change the gauge color.                                                                                                                                    |
 | `decimals`                | number                              | Decimal precision of entity value.                                                                                                                                         |
+| `tap_action`              | [action object](#action-object)     | Action on tap. Defaults to `more-info`.                                                                                                                                    |
+| `hold_action`             | [action object](#action-object)     | Action on hold (~500ms). Defaults to `none`.                                                                                                                               |
+
+#### Action object
+
+Same `action` config used by other Lovelace cards: `more-info`, `toggle`, `call-service` (or `perform-action`), `navigate`, `url`, or `none`. The visual editor shows the standard HA action picker for these fields.
+
+```yaml
+tap_action:
+  action: toggle
+hold_action:
+  action: navigate
+  navigation_path: /lovelace/0
+```
 
 #### Severity object
 
